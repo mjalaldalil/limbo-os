@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Limbo OS v1.0</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=SF+Pro+Display:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&family=Exo+2:wght@300;400;600;700;900&display=swap');
+
+  :root {
+    --bg-primary: #0a0a0f;
+    --bg-secondary: #111118;
+    --bg-glass: rgba(255,255,255,0.05);
+    --bg-glass2: rgba(255,255,255,0.08);
+    --accent: #00d4ff;
+    --accent2: #7c3aed;
+    --accent3: #06ffa5;
+    --text-primary: #e8e8f0;
+    --text-secondary: #8888aa;
+    --border: rgba(255,255,255,0.1);
+    --danger: #ff4757;
+    --warning: #ffa502;
+    --success: #2ed573;
+    --taskbar-h: 50px;
+    --dock-h: 75px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Exo 2', sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    user-select: none;
+  }
+
+  /* ===== BOOT SCREEN ===== */
+  #boot-screen {
+    position: fixed; inset: 0; z-index: 9999;
+    background: #000;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 30px;
+  }
+  .boot-logo {
+    font-size: 72px; font-weight: 900;
+    background: linear-gradient(135deg, #00d4ff, #7c3aed, #06ffa5);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    letter-spacing: 8px;
+    animation: glowPulse 2s ease-in-out infinite;
+  }
+  .boot-sub { font-size: 14px; color: #555; letter-spacing: 4px; font-weight: 300; }
+  .boot-bar-wrap { width: 300px; height: 3px; background: #1a1a2e; border-radius: 99px; overflow: hidden; }
+  .boot-bar {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #00d4ff, #7c3aed);
+    border-radius: 99px;
+    transition: width 0.1s;
+    box-shadow: 0 0 10px #00d4ff;
+  }
+  .boot-status { font-size: 11px; color: #444; letter-spacing: 2px; font-family: 'JetBrains Mono', monospace; }
+
+  /* ===== LOCK SCREEN ===== */
+  #lock-screen {
+    position: fixed; inset: 0; z-index: 9998; display: none;
+    background: linear-gradient(135deg, #0a0a1a 0%, #111128 50%, #0a0a1a 100%);
+    align-items: center; justify-content: center; flex-direction: column;
+    gap: 20px;
+  }
+  .lock-bg {
+    position: absolute; inset: 0; overflow: hidden;
+  }
+  .lock-bg::before {
+    content: '';
+    position: absolute; inset: -50%;
+    background: radial-gradient(circle at 30% 50%, rgba(0,212,255,0.08) 0%, transparent 50%),
+                radial-gradient(circle at 70% 50%, rgba(124,58,237,0.08) 0%, transparent 50%);
+    animation: bgShift 8s ease-in-out infinite alternate;
+  }
+  @keyframes bgShift { from { transform: scale(1) rotate(0deg); } to { transform: scale(1.1) rotate(5deg); } }
+  .lock-time { font-size: 72px; font-weight: 300; position: relative; z-index: 1; text-align: center; }
+  .lock-date { font-size: 16px; color: var(--text-secondary); position: relative; z-index: 1; letter-spacing: 2px; }
+  .lock-shield {
+    font-size: 40px; position: relative; z-index: 1;
+    animation: shieldPulse 3s ease-in-out infinite;
+  }
+  @keyframes shieldPulse {
+    0%, 100% { filter: drop-shadow(0 0 5px #00d4ff); }
+    50% { filter: drop-shadow(0 0 20px #00d4ff) drop-shadow(0 0 40px #7c3aed); }
+  }
+  .lock-pin-wrap { display: flex; gap: 12px; position: relative; z-index: 1; margin-top: 10px; }
+  .lock-dot {
+    width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.3);
+    background: transparent; transition: all 0.2s;
+  }
+  .lock-dot.filled { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 10px var(--accent); }
+  .pin-keys { display: grid; grid-template-columns: repeat(3, 60px); gap: 12px; position: relative; z-index: 1; }
+  .pin-key {
+    width: 60px; height: 60px; border-radius: 50%;
+    background: var(--bg-glass); border: 1px solid var(--border);
+    color: var(--text-primary); font-size: 18px; font-weight: 600;
+    cursor: pointer; transition: all 0.15s; backdrop-filter: blur(10px);
+    font-family: 'Exo 2', sans-serif;
+  }
+  .pin-key:hover { background: var(--bg-glass2); transform: scale(1.05); }
+  .pin-key:active { transform: scale(0.95); }
+  .lock-hint { font-size: 11px; color: #444; position: relative; z-index: 1; letter-spacing: 1px; }
+
+  /* ===== DESKTOP ===== */
+  #desktop {
+    position: fixed; inset: 0;
+    display: none; flex-direction: column;
+  }
+  .wallpaper {
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, #0a0a1a 0%, #0d1117 40%, #0a0a1a 100%);
+    overflow: hidden;
+  }
+  .wallpaper::before {
+    content: '';
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse at 20% 50%, rgba(0,212,255,0.06) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 20%, rgba(124,58,237,0.06) 0%, transparent 60%),
+      radial-gradient(ellipse at 50% 80%, rgba(6,255,165,0.04) 0%, transparent 60%);
+  }
+  .stars {
+    position: absolute; inset: 0;
+    background-image: 
+      radial-gradient(1px 1px at 10% 15%, rgba(255,255,255,0.6) 0%, transparent 100%),
+      radial-gradient(1px 1px at 30% 45%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 50% 25%, rgba(255,255,255,0.5) 0%, transparent 100%),
+      radial-gradient(1px 1px at 70% 65%, rgba(255,255,255,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 90% 35%, rgba(255,255,255,0.6) 0%, transparent 100%),
+      radial-gradient(1px 1px at 25% 75%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 60% 85%, rgba(255,255,255,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 85% 10%, rgba(255,255,255,0.5) 0%, transparent 100%);
+  }
+
+  /* ===== TASKBAR (Windows style) ===== */
+  #taskbar {
+    position: absolute; top: 0; left: 0; right: 0; height: var(--taskbar-h);
+    background: rgba(10,10,20,0.85);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; padding: 0 16px; gap: 8px; z-index: 100;
+  }
+  .tb-start-btn {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: linear-gradient(135deg, #00d4ff22, #7c3aed22);
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 18px;
+    transition: all 0.2s;
+  }
+  .tb-start-btn:hover { background: linear-gradient(135deg, #00d4ff44, #7c3aed44); }
+  .tb-search {
+    height: 30px; background: var(--bg-glass); border: 1px solid var(--border);
+    border-radius: 8px; padding: 0 12px; color: var(--text-secondary);
+    font-size: 12px; width: 200px; font-family: 'Exo 2', sans-serif;
+    outline: none;
+  }
+  .tb-search:focus { border-color: var(--accent); color: var(--text-primary); }
+  .tb-apps { display: flex; gap: 4px; flex: 1; align-items: center; }
+  .tb-app-btn {
+    height: 34px; padding: 0 12px; border-radius: 8px;
+    background: var(--bg-glass); border: 1px solid transparent;
+    color: var(--text-primary); font-size: 12px; cursor: pointer;
+    display: flex; align-items: center; gap: 6px;
+    transition: all 0.2s; white-space: nowrap;
+    font-family: 'Exo 2', sans-serif;
+  }
+  .tb-app-btn:hover { background: var(--bg-glass2); border-color: var(--border); }
+  .tb-app-btn.active { border-color: var(--accent); background: rgba(0,212,255,0.08); }
+  .tb-right { display: flex; align-items: center; gap: 12px; margin-right: 4px; }
+  .tb-clock { font-size: 12px; color: var(--text-secondary); font-family: 'JetBrains Mono', monospace; }
+  .tb-shield { font-size: 16px; cursor: pointer; }
+  .tb-notif { font-size: 14px; cursor: pointer; position: relative; }
+  .notif-badge {
+    position: absolute; top: -4px; right: -4px;
+    width: 8px; height: 8px; background: var(--danger);
+    border-radius: 50%;
+  }
+
+  /* ===== DESKTOP ICONS ===== */
+  #desktop-icons {
+    position: absolute; top: 70px; left: 20px;
+    display: grid; grid-template-columns: repeat(2, 80px); gap: 20px; z-index: 10;
+  }
+  .desk-icon {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    cursor: pointer; padding: 8px; border-radius: 12px;
+    transition: all 0.2s;
+  }
+  .desk-icon:hover { background: rgba(255,255,255,0.06); }
+  .desk-icon:active { transform: scale(0.95); }
+  .desk-icon .icon-img {
+    width: 52px; height: 52px; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 26px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+  }
+  .desk-icon .icon-label { font-size: 11px; color: #ddd; text-align: center; text-shadow: 0 1px 3px rgba(0,0,0,0.8); }
+
+  /* ===== DOCK (iOS style) ===== */
+  #dock {
+    position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+    height: var(--dock-h); padding: 0 20px;
+    background: rgba(255,255,255,0.07);
+    backdrop-filter: blur(30px) saturate(180%);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 24px;
+    display: flex; align-items: center; gap: 12px; z-index: 100;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.1);
+  }
+  .dock-icon {
+    width: 52px; height: 52px; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 26px; cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+    position: relative;
+  }
+  .dock-icon:hover { transform: scale(1.3) translateY(-8px); }
+  .dock-icon::after {
+    content: '';
+    position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%);
+    width: 4px; height: 4px; border-radius: 50%;
+    background: var(--accent); opacity: 0;
+  }
+  .dock-icon.running::after { opacity: 1; }
+  .dock-sep { width: 1px; height: 40px; background: var(--border); margin: 0 4px; }
+
+  /* ===== WINDOWS ===== */
+  .window {
+    position: absolute; background: rgba(15,15,25,0.92);
+    backdrop-filter: blur(30px);
+    border: 1px solid var(--border);
+    border-radius: 16px; overflow: hidden;
+    box-shadow: 0 25px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.05);
+    display: flex; flex-direction: column; z-index: 50;
+    min-width: 300px; min-height: 200px;
+    transition: box-shadow 0.2s;
+  }
+  .window.focused { box-shadow: 0 25px 60px rgba(0,0,0,0.7), 0 0 0 1px rgba(0,212,255,0.2); z-index: 60; }
+  .window-titlebar {
+    height: 40px; display: flex; align-items: center; padding: 0 12px; gap: 8px;
+    background: rgba(255,255,255,0.03);
+    border-bottom: 1px solid var(--border);
+    cursor: move; flex-shrink: 0;
+  }
+  .win-controls { display: flex; gap: 6px; }
+  .win-btn {
+    width: 12px; height: 12px; border-radius: 50%; cursor: pointer;
+    border: none; transition: filter 0.2s;
+  }
+  .win-btn:hover { filter: brightness(1.3); }
+  .win-close { background: #ff5f57; }
+  .win-min { background: #febc2e; }
+  .win-max { background: #28c840; }
+  .win-title { flex: 1; text-align: center; font-size: 13px; color: var(--text-secondary); font-weight: 600; }
+  .window-body { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+
+  /* ===== TERMINAL ===== */
+  .terminal-body {
+    background: #050508; padding: 16px;
+    font-family: 'JetBrains Mono', monospace; font-size: 13px;
+    color: #00ff88; flex: 1; overflow-y: auto;
+    line-height: 1.6;
+  }
+  .terminal-body::-webkit-scrollbar { width: 4px; }
+  .terminal-body::-webkit-scrollbar-track { background: #0a0a0f; }
+  .terminal-body::-webkit-scrollbar-thumb { background: #333; border-radius: 99px; }
+  .term-line { margin-bottom: 2px; }
+  .term-prompt { color: var(--accent); }
+  .term-cmd { color: #fff; }
+  .term-out { color: #aaa; }
+  .term-error { color: var(--danger); }
+  .term-success { color: var(--success); }
+  .term-info { color: var(--accent); }
+  .term-input-line { display: flex; align-items: center; gap: 6px; }
+  .term-input {
+    background: none; border: none; color: #fff; outline: none;
+    font-family: 'JetBrains Mono', monospace; font-size: 13px; flex: 1;
+  }
+  .cursor-blink { animation: blink 1s step-end infinite; }
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+  /* ===== BROWSER ===== */
+  .browser-bar {
+    padding: 8px 12px; display: flex; align-items: center; gap: 8px;
+    border-bottom: 1px solid var(--border); flex-shrink: 0;
+    background: rgba(255,255,255,0.02);
+  }
+  .browser-nav-btn {
+    width: 28px; height: 28px; border-radius: 8px; background: var(--bg-glass);
+    border: 1px solid var(--border); color: var(--text-primary);
+    font-size: 14px; cursor: pointer; transition: all 0.2s;
+  }
+  .browser-nav-btn:hover { background: var(--bg-glass2); }
+  .browser-url {
+    flex: 1; height: 30px; background: var(--bg-primary);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 0 12px; color: var(--text-primary);
+    font-size: 12px; font-family: 'JetBrains Mono', monospace; outline: none;
+  }
+  .browser-url:focus { border-color: var(--accent); }
+  .browser-content {
+    flex: 1; background: #fff; display: flex;
+    align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .browser-iframe { width: 100%; height: 100%; border: none; }
+  .browser-home {
+    background: linear-gradient(135deg, #0a0a1a, #111128);
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 20px; flex: 1; padding: 20px;
+  }
+  .brave-logo { font-size: 48px; }
+  .brave-title { font-size: 22px; font-weight: 700; background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .brave-search { width: 100%; max-width: 400px; height: 44px; background: var(--bg-glass); border: 1px solid var(--border); border-radius: 12px; padding: 0 16px; color: var(--text-primary); font-size: 14px; outline: none; font-family: 'Exo 2', sans-serif; }
+  .brave-search:focus { border-color: var(--accent); }
+  .brave-shortcuts { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+  .brave-shortcut { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; padding: 12px; border-radius: 12px; background: var(--bg-glass); border: 1px solid var(--border); min-width: 70px; transition: all 0.2s; }
+  .brave-shortcut:hover { background: var(--bg-glass2); transform: translateY(-2px); }
+  .brave-shortcut span:first-child { font-size: 22px; }
+  .brave-shortcut span:last-child { font-size: 10px; color: var(--text-secondary); }
+
+  /* ===== SETTINGS ===== */
+  .settings-layout { display: flex; flex: 1; overflow: hidden; }
+  .settings-sidebar {
+    width: 200px; background: rgba(255,255,255,0.02);
+    border-right: 1px solid var(--border); padding: 12px;
+    overflow-y: auto; flex-shrink: 0;
+  }
+  .settings-item {
+    padding: 10px 12px; border-radius: 10px; cursor: pointer;
+    font-size: 13px; display: flex; align-items: center; gap: 10px;
+    transition: all 0.2s; margin-bottom: 4px;
+  }
+  .settings-item:hover { background: var(--bg-glass2); }
+  .settings-item.active { background: rgba(0,212,255,0.1); color: var(--accent); }
+  .settings-content { flex: 1; padding: 20px; overflow-y: auto; }
+  .settings-content::-webkit-scrollbar { width: 4px; }
+  .settings-content::-webkit-scrollbar-thumb { background: #333; border-radius: 99px; }
+  .setting-section { margin-bottom: 24px; }
+  .setting-title { font-size: 18px; font-weight: 700; margin-bottom: 16px; }
+  .setting-card { background: var(--bg-glass); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 8px; }
+  .setting-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; }
+  .setting-row + .setting-row { border-top: 1px solid var(--border); }
+  .setting-label { font-size: 13px; }
+  .setting-sub { font-size: 11px; color: var(--text-secondary); }
+  .toggle {
+    width: 44px; height: 26px; background: #333; border-radius: 99px;
+    position: relative; cursor: pointer; transition: background 0.3s;
+  }
+  .toggle.on { background: var(--accent); }
+  .toggle::after {
+    content: ''; position: absolute; top: 3px; left: 3px;
+    width: 20px; height: 20px; background: #fff; border-radius: 50%;
+    transition: transform 0.3s; box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  }
+  .toggle.on::after { transform: translateX(18px); }
+  .wallpaper-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .wp-thumb {
+    height: 60px; border-radius: 8px; cursor: pointer;
+    border: 2px solid transparent; transition: all 0.2s;
+  }
+  .wp-thumb:hover, .wp-thumb.active { border-color: var(--accent); }
+
+  /* ===== AI CLAUDE ===== */
+  .ai-body { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
+  .ai-messages {
+    flex: 1; overflow-y: auto; padding: 16px; display: flex;
+    flex-direction: column; gap: 12px;
+  }
+  .ai-messages::-webkit-scrollbar { width: 4px; }
+  .ai-messages::-webkit-scrollbar-thumb { background: #333; border-radius: 99px; }
+  .ai-msg { max-width: 80%; padding: 12px 16px; border-radius: 16px; font-size: 13px; line-height: 1.6; }
+  .ai-msg.user { background: linear-gradient(135deg, rgba(0,212,255,0.2), rgba(124,58,237,0.2)); border: 1px solid rgba(0,212,255,0.2); align-self: flex-end; border-radius: 16px 16px 4px 16px; }
+  .ai-msg.bot { background: var(--bg-glass); border: 1px solid var(--border); align-self: flex-start; border-radius: 16px 16px 16px 4px; }
+  .ai-msg.bot .ai-sender { font-size: 11px; color: var(--accent); font-weight: 700; margin-bottom: 4px; letter-spacing: 1px; }
+  .ai-input-bar { padding: 12px; border-top: 1px solid var(--border); display: flex; gap: 8px; align-items: flex-end; }
+  .ai-input {
+    flex: 1; background: var(--bg-glass); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px 14px; color: var(--text-primary);
+    font-size: 13px; resize: none; outline: none; min-height: 40px; max-height: 120px;
+    font-family: 'Exo 2', sans-serif;
+  }
+  .ai-input:focus { border-color: var(--accent); }
+  .ai-send-btn {
+    width: 40px; height: 40px; border-radius: 12px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none; color: #fff; font-size: 16px; cursor: pointer;
+    transition: all 0.2s; flex-shrink: 0;
+  }
+  .ai-send-btn:hover { transform: scale(1.05); }
+  .ai-typing { display: flex; gap: 4px; align-items: center; padding: 12px 16px; }
+  .ai-dot { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; animation: bounce 1s ease-in-out infinite; }
+  .ai-dot:nth-child(2) { animation-delay: 0.15s; }
+  .ai-dot:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+  /* ===== DRIVERS INFO ===== */
+  .drivers-body { padding: 16px; overflow-y: auto; flex: 1; }
+  .drivers-body::-webkit-scrollbar { width: 4px; }
+  .drivers-body::-webkit-scrollbar-thumb { background: #333; border-radius: 99px; }
+  .driver-category { margin-bottom: 16px; }
+  .driver-cat-title { font-size: 12px; font-weight: 700; color: var(--accent); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 8px; }
+  .driver-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: var(--bg-glass); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 6px; }
+  .driver-info { display: flex; align-items: center; gap: 10px; }
+  .driver-icon { font-size: 20px; }
+  .driver-name { font-size: 13px; font-weight: 600; }
+  .driver-ver { font-size: 11px; color: var(--text-secondary); }
+  .driver-status { font-size: 11px; padding: 3px 8px; border-radius: 99px; font-weight: 600; }
+  .status-ok { background: rgba(6,255,165,0.15); color: var(--success); }
+  .status-upd { background: rgba(255,165,2,0.15); color: var(--warning); }
+
+  /* ===== TERMINAL BOOK ===== */
+  .book-body { padding: 16px; overflow-y: auto; flex: 1; font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+  .book-body::-webkit-scrollbar { width: 4px; }
+  .book-body::-webkit-scrollbar-thumb { background: #333; border-radius: 99px; }
+  .book-h1 { font-size: 18px; font-weight: 700; color: var(--accent); margin-bottom: 16px; }
+  .book-h2 { font-size: 14px; font-weight: 700; color: var(--accent2); margin: 12px 0 8px; }
+  .book-cmd { background: #050508; padding: 8px 12px; border-radius: 8px; border-left: 3px solid var(--accent); margin: 4px 0; color: #00ff88; }
+  .book-desc { color: var(--text-secondary); margin: 4px 0 8px; font-family: 'Exo 2', sans-serif; font-size: 12px; }
+
+  /* ===== SYSTEM INFO ===== */
+  .sysinfo-body { padding: 16px; overflow-y: auto; flex: 1; }
+  .sysinfo-body::-webkit-scrollbar { width: 4px; }
+  .sysinfo-body::-webkit-scrollbar-thumb { background: #333; border-radius: 99px; }
+  .sys-card { background: var(--bg-glass); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+  .sys-card-title { font-size: 12px; font-weight: 700; color: var(--accent); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 12px; }
+  .sys-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 12px; }
+  .sys-row:last-child { border: none; }
+  .sys-key { color: var(--text-secondary); }
+  .sys-val { color: var(--text-primary); font-weight: 600; }
+  .sys-bar-wrap { height: 6px; background: #1a1a2e; border-radius: 99px; overflow: hidden; margin-top: 4px; }
+  .sys-bar { height: 100%; border-radius: 99px; }
+
+  /* ===== START MENU ===== */
+  #start-menu {
+    position: absolute; bottom: 100px; left: 16px;
+    width: 320px;
+    background: rgba(10,10,20,0.95);
+    backdrop-filter: blur(30px);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px;
+    z-index: 200; display: none;
+    box-shadow: 0 25px 60px rgba(0,0,0,0.6);
+  }
+  .sm-search { width: 100%; height: 36px; background: var(--bg-glass); border: 1px solid var(--border); border-radius: 10px; padding: 0 12px; color: var(--text-primary); font-size: 13px; outline: none; margin-bottom: 16px; font-family: 'Exo 2', sans-serif; }
+  .sm-section { font-size: 11px; color: var(--text-secondary); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 8px; }
+  .sm-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+  .sm-app { display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; padding: 8px 4px; border-radius: 10px; transition: all 0.2s; }
+  .sm-app:hover { background: var(--bg-glass2); }
+  .sm-app-icon { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+  .sm-app-name { font-size: 10px; color: var(--text-secondary); text-align: center; }
+  .sm-footer { display: flex; justify-content: space-between; padding-top: 12px; border-top: 1px solid var(--border); }
+  .sm-footer-btn { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; cursor: pointer; font-size: 12px; color: var(--text-secondary); transition: all 0.2s; }
+  .sm-footer-btn:hover { background: var(--bg-glass2); color: var(--text-primary); }
+
+  /* ===== NOTIFICATIONS ===== */
+  #notif-panel {
+    position: absolute; top: 60px; right: 16px;
+    width: 300px; background: rgba(10,10,20,0.95);
+    backdrop-filter: blur(30px);
+    border: 1px solid var(--border); border-radius: 16px;
+    padding: 16px; z-index: 200; display: none;
+    box-shadow: 0 25px 60px rgba(0,0,0,0.6);
+  }
+  .notif-title { font-size: 14px; font-weight: 700; margin-bottom: 12px; }
+  .notif-item { padding: 10px 12px; background: var(--bg-glass); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; }
+  .notif-item-title { font-size: 12px; font-weight: 700; }
+  .notif-item-body { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+  .notif-time { font-size: 10px; color: #555; margin-top: 4px; }
+
+  /* ===== SECURITY PANEL ===== */
+  .security-body { padding: 16px; overflow-y: auto; flex: 1; }
+  .security-body::-webkit-scrollbar { width: 4px; }
+  .security-body::-webkit-scrollbar-thumb { background: #333; border-radius: 99px; }
+  .sec-level { text-align: center; padding: 20px; background: linear-gradient(135deg, rgba(0,212,255,0.05), rgba(124,58,237,0.05)); border: 1px solid rgba(0,212,255,0.15); border-radius: 16px; margin-bottom: 16px; }
+  .sec-icon { font-size: 48px; filter: drop-shadow(0 0 20px #00d4ff); }
+  .sec-level-text { font-size: 20px; font-weight: 900; color: var(--accent); margin: 8px 0; }
+  .sec-sub { font-size: 12px; color: var(--text-secondary); }
+  .sec-feature { display: flex; align-items: center; gap: 12px; padding: 12px; background: var(--bg-glass); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; }
+  .sec-feat-icon { font-size: 20px; }
+  .sec-feat-title { font-size: 13px; font-weight: 700; }
+  .sec-feat-desc { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+  .sec-badge { font-size: 10px; padding: 3px 8px; border-radius: 99px; background: rgba(6,255,165,0.15); color: var(--success); font-weight: 700; margin-left: auto; }
+
+  /* ===== CONTEXT MENU ===== */
+  #ctx-menu {
+    position: absolute; background: rgba(15,15,25,0.95);
+    backdrop-filter: blur(20px); border: 1px solid var(--border);
+    border-radius: 12px; padding: 6px; z-index: 300; display: none;
+    min-width: 180px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  }
+  .ctx-item { padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 8px; transition: all 0.15s; }
+  .ctx-item:hover { background: var(--bg-glass2); }
+  .ctx-sep { height: 1px; background: var(--border); margin: 4px 0; }
+
+  /* ===== ANIMATIONS ===== */
+  @keyframes glowPulse {
+    0%, 100% { filter: drop-shadow(0 0 10px rgba(0,212,255,0.3)); }
+    50% { filter: drop-shadow(0 0 25px rgba(124,58,237,0.5)); }
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+  .window { animation: fadeIn 0.2s ease-out; }
+
+  /* ===== WALLPAPER THEMES ===== */
+  .wp-1 { background: linear-gradient(135deg, #0a0a1a 0%, #0d1117 40%, #0a0a1a 100%); }
+  .wp-2 { background: linear-gradient(135deg, #1a0a0a, #1a1008, #0a0a1a); }
+  .wp-3 { background: linear-gradient(135deg, #0a1a0a, #081a08, #0a0a1a); }
+  .wp-4 { background: linear-gradient(135deg, #1a0a1a, #180a18, #0a0a1a); }
+  .wp-5 { background: radial-gradient(ellipse at center, #0d1b2a 0%, #0a0a0f 70%); }
+  .wp-6 { background: linear-gradient(180deg, #0a0a1a 0%, #001122 50%, #0a0a1a 100%); }
+
+  .loading-spinner { width: 24px; height: 24px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<!-- BOOT SCREEN -->
+<div id="boot-screen">
+  <div class="boot-logo">LIMBO OS</div>
+  <div class="boot-sub">HYBRID OPERATING SYSTEM v1.0</div>
+  <div class="boot-bar-wrap"><div class="boot-bar" id="boot-bar"></div></div>
+  <div class="boot-status" id="boot-status">Initializing kernel...</div>
+</div>
+
+<!-- LOCK SCREEN -->
+<div id="lock-screen" style="display:none; position:fixed; inset:0; z-index:9998; align-items:center; justify-content:center; flex-direction:column; gap:20px;">
+  <div class="lock-bg"></div>
+  <div class="lock-time" id="lock-time">00:00</div>
+  <div class="lock-date" id="lock-date">Loading...</div>
+  <div class="lock-shield">🛡️</div>
+  <div class="lock-pin-wrap">
+    <div class="lock-dot" id="d0"></div>
+    <div class="lock-dot" id="d1"></div>
+    <div class="lock-dot" id="d2"></div>
+    <div class="lock-dot" id="d3"></div>
+  </div>
+  <div class="pin-keys" id="pin-keys"></div>
+  <div class="lock-hint">PIN: 1234</div>
+</div>
+
+<!-- DESKTOP -->
+<div id="desktop">
+  <div class="wallpaper wp-1" id="wallpaper">
+    <div class="stars"></div>
+  </div>
+
+  <!-- Taskbar -->
+  <div id="taskbar">
+    <div class="tb-start-btn" onclick="toggleStartMenu()">⊞</div>
+    <input class="tb-search" type="text" placeholder="🔍 ابحث في Limbo OS...">
+    <div class="tb-apps" id="tb-apps"></div>
+    <div class="tb-right">
+      <div class="tb-shield" onclick="openApp('security')" title="الحماية">🛡️</div>
+      <div class="tb-notif" onclick="toggleNotifPanel()">🔔<div class="notif-badge"></div></div>
+      <div class="tb-clock" id="tb-clock">--:--</div>
+    </div>
+  </div>
+
+  <!-- Desktop Icons -->
+  <div id="desktop-icons">
+    <div class="desk-icon" ondblclick="openApp('terminal')">
+      <div class="icon-img" style="background:linear-gradient(135deg,#050508,#0a0f0a)">💻</div>
+      <div class="icon-label">Terminal</div>
+    </div>
+    <div class="desk-icon" ondblclick="openApp('browser')">
+      <div class="icon-img" style="background:linear-gradient(135deg,#1a0800,#2d1200)">🦁</div>
+      <div class="icon-label">Brave</div>
+    </div>
+    <div class="desk-icon" ondblclick="openApp('drivers')">
+      <div class="icon-img" style="background:linear-gradient(135deg,#001a2e,#002244)">⚙️</div>
+      <div class="icon-label">التعاريف</div>
+    </div>
+    <div class="desk-icon" ondblclick="openApp('ai')">
+      <div class="icon-img" style="background:linear-gradient(135deg,#0d0020,#1a0040)">🤖</div>
+      <div class="icon-label">Claude AI</div>
+    </div>
+  </div>
+
+  <!-- Dock -->
+  <div id="dock">
+    <div class="dock-icon running" style="background:linear-gradient(135deg,#050508,#0a0f0a)" onclick="openApp('terminal')" title="Terminal">💻</div>
+    <div class="dock-icon" style="background:linear-gradient(135deg,#1a0800,#2d1200)" onclick="openApp('browser')" title="Brave Browser">🦁</div>
+    <div class="dock-icon" style="background:linear-gradient(135deg,#0d0020,#1a0040)" onclick="openApp('ai')" title="Claude AI">🤖</div>
+    <div class="dock-sep"></div>
+    <div class="dock-icon" style="background:linear-gradient(135deg,#001a10,#002d1a)" onclick="openApp('settings')" title="الإعدادات">⚙️</div>
+    <div class="dock-icon" style="background:linear-gradient(135deg,#001a2e,#002244)" onclick="openApp('drivers')" title="التعاريف">🔧</div>
+    <div class="dock-icon" style="background:linear-gradient(135deg,#1a0800,#2d1800)" onclick="openApp('sysinfo')" title="معلومات النظام">💾</div>
+    <div class="dock-icon" style="background:linear-gradient(135deg,#0a1a00,#142a00)" onclick="openApp('book')" title="دليل Terminal">📖</div>
+    <div class="dock-icon" style="background:linear-gradient(135deg,#1a001a,#2d002d)" onclick="openApp('security')" title="الأمان">🛡️</div>
+  </div>
+
+  <!-- Start Menu -->
+  <div id="start-menu">
+    <input class="sm-search" type="text" placeholder="🔍 ابحث في التطبيقات...">
+    <div class="sm-section">التطبيقات المثبتة</div>
+    <div class="sm-grid">
+      <div class="sm-app" onclick="openApp('terminal');toggleStartMenu()">
+        <div class="sm-app-icon" style="background:linear-gradient(135deg,#050508,#0a0f0a)">💻</div>
+        <div class="sm-app-name">Terminal</div>
+      </div>
+      <div class="sm-app" onclick="openApp('browser');toggleStartMenu()">
+        <div class="sm-app-icon" style="background:linear-gradient(135deg,#1a0800,#2d1200)">🦁</div>
+        <div class="sm-app-name">Brave</div>
+      </div>
+      <div class="sm-app" onclick="openApp('ai');toggleStartMenu()">
+        <div class="sm-app-icon" style="background:linear-gradient(135deg,#0d0020,#1a0040)">🤖</div>
+        <div class="sm-app-name">Claude AI</div>
+      </div>
+      <div class="sm-app" onclick="openApp('settings');toggleStartMenu()">
+        <div class="sm-app-icon" style="background:linear-gradient(135deg,#001a10,#002d1a)">⚙️</div>
+        <div class="sm-app-name">إعدادات</div>
+      </div>
+      <div class="sm-app" onclick="openApp('drivers');toggleStartMenu()">
+        <div class="sm-app-icon" style="background:linear-gradient(135deg,#001a2e,#002244)">🔧</div>
+        <div class="sm-app-name">التعاريف</div>
+      </div>
+      <div class="sm-app" onclick="openApp('sysinfo');toggleStartMenu()">
+        <div class="sm-app-icon" style="background:linear-gradient(135deg,#1a0800,#2d1800)">💾</div>
+        <div class="sm-app-name">النظام</div>
+      </div>
+      <div class="sm-app" onclick="openApp('book');toggleStartMenu()">
+        <div class="sm-app-icon" style="background:linear-gradient(135deg,#0a1a00,#142a00)">📖</div>
+        <div class="sm-app-name">الدليل</div>
+      </div>
+      <div class="sm-app" onclick="openApp('security');toggleStartMenu()">
+        <div class="sm-app-icon" style="background:linear-gradient(135deg,#1a001a,#2d002d)">🛡️</div>
+        <div class="sm-app-name">الأمان</div>
+      </div>
+    </div>
+    <div class="sm-footer">
+      <div class="sm-footer-btn" onclick="lockScreen()">🔒 قفل</div>
+      <div class="sm-footer-btn">👤 LimboUser</div>
+      <div class="sm-footer-btn">⏻ إيقاف</div>
+    </div>
+  </div>
+
+  <!-- Notifications Panel -->
+  <div id="notif-panel">
+    <div class="notif-title">🔔 الإشعارات</div>
+    <div class="notif-item">
+      <div class="notif-item-title">🛡️ الحماية — مفعّلة</div>
+      <div class="notif-item-body">جميع طبقات الحماية تعمل بكفاءة</div>
+      <div class="notif-time">الآن</div>
+    </div>
+    <div class="notif-item">
+      <div class="notif-item-title">⚙️ التعاريف — محدّثة</div>
+      <div class="notif-item-body">تم تحديث تعريف كرت الشاشة بنجاح</div>
+      <div class="notif-time">منذ 5 دقائق</div>
+    </div>
+    <div class="notif-item">
+      <div class="notif-item-title">🤖 Claude AI — جاهز</div>
+      <div class="notif-item-body">المساعد الذكي متاح للاستخدام</div>
+      <div class="notif-time">منذ 10 دقائق</div>
+    </div>
+  </div>
+
+  <!-- Context Menu -->
+  <div id="ctx-menu">
+    <div class="ctx-item" onclick="openApp('settings');hideCtx()">⚙️ إعدادات الشاشة</div>
+    <div class="ctx-item">🖼️ تغيير الخلفية</div>
+    <div class="ctx-sep"></div>
+    <div class="ctx-item" onclick="openApp('sysinfo');hideCtx()">💾 معلومات النظام</div>
+    <div class="ctx-item" onclick="openApp('security');hideCtx()">🛡️ مركز الحماية</div>
+    <div class="ctx-sep"></div>
+    <div class="ctx-item" onclick="openApp('terminal');hideCtx()">💻 فتح Terminal</div>
+  </div>
+</div>
+
+<script>
+// ===== GLOBALS =====
+let windows = {};
+let zBase = 50;
+let pinEntry = '';
+const CORRECT_PIN = '1234';
+let aiHistory = [];
+
+// ===== BOOT SEQUENCE =====
+const bootMessages = [
+  'Initializing Limbo OS kernel...','Loading security modules...','Mounting file systems...','Loading hardware abstraction layer...','Detecting CPU and RAM...','Loading GPU drivers...','Initializing network stack...','Starting encryption engine...','Loading system fonts...','Starting Claude AI daemon...','Launching desktop environment...','Welcome to Limbo OS!'
+];
+let bootIdx = 0;
+function runBoot() {
+  const bar = document.getElementById('boot-bar');
+  const status = document.getElementById('boot-status');
+  const interval = setInterval(() => {
+    bootIdx++;
+    const pct = (bootIdx / bootMessages.length) * 100;
+    bar.style.width = pct + '%';
+    status.textContent = bootMessages[bootIdx - 1] || '';
+    if (bootIdx >= bootMessages.length) {
+      clearInterval(interval);
+      setTimeout(showLockScreen, 600);
+    }
+  }, 250);
+}
+setTimeout(runBoot, 500);
+
+// ===== LOCK SCREEN =====
+function showLockScreen() {
+  document.getElementById('boot-screen').style.display = 'none';
+  const ls = document.getElementById('lock-screen');
+  ls.style.display = 'flex';
+  updateLockClock();
+  buildPinKeys();
+}
+function updateLockClock() {
+  const now = new Date();
+  document.getElementById('lock-time').textContent = now.toLocaleTimeString('ar', {hour:'2-digit',minute:'2-digit'});
+  document.getElementById('lock-date').textContent = now.toLocaleDateString('ar', {weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  setTimeout(updateLockClock, 1000);
+}
+function buildPinKeys() {
+  const keys = document.getElementById('pin-keys');
+  keys.innerHTML = '';
+  const nums = [1,2,3,4,5,6,7,8,9,'⌫',0,'✓'];
+  nums.forEach(n => {
+    const btn = document.createElement('button');
+    btn.className = 'pin-key';
+    btn.textContent = n;
+    btn.onclick = () => handlePin(n);
+    keys.appendChild(btn);
+  });
+}
+function handlePin(n) {
+  if (n === '⌫') {
+    pinEntry = pinEntry.slice(0,-1);
+  } else if (n === '✓') {
+    if (pinEntry === CORRECT_PIN) unlockDesktop();
+    else { pinEntry = ''; shakePin(); }
+    return;
+  } else if (pinEntry.length < 4) {
+    pinEntry += n;
+  }
+  updateDots();
+  if (pinEntry.length === 4) {
+    if (pinEntry === CORRECT_PIN) setTimeout(unlockDesktop, 300);
+    else { setTimeout(() => { pinEntry = ''; updateDots(); shakePin(); }, 300); }
+  }
+}
+function updateDots() {
+  for (let i = 0; i < 4; i++) {
+    document.getElementById('d'+i).classList.toggle('filled', i < pinEntry.length);
+  }
+}
+function shakePin() {
+  const wrap = document.querySelector('.lock-pin-wrap');
+  wrap.style.animation = 'none';
+  wrap.style.transform = 'translateX(10px)';
+  setTimeout(() => { wrap.style.transform = 'translateX(-10px)'; }, 100);
+  setTimeout(() => { wrap.style.transform = ''; }, 200);
+}
+function unlockDesktop() {
+  document.getElementById('lock-screen').style.display = 'none';
+  const desk = document.getElementById('desktop');
+  desk.style.display = 'flex';
+  startClock();
+}
+function lockScreen() {
+  pinEntry = ''; updateDots();
+  document.getElementById('desktop').style.display = 'none';
+  const ls = document.getElementById('lock-screen');
+  ls.style.display = 'flex';
+  hideAll();
+}
+
+// ===== CLOCK =====
+function startClock() {
+  function tick() {
+    const now = new Date();
+    document.getElementById('tb-clock').textContent = now.toLocaleTimeString('ar', {hour:'2-digit',minute:'2-digit'});
+  }
+  tick(); setInterval(tick, 1000);
+}
+
+// ===== WINDOW MANAGEMENT =====
+function createWindow(id, title, width, height, top, left, bodyHtml) {
+  if (windows[id]) { focusWindow(id); return; }
+  const win = document.createElement('div');
+  win.className = 'window'; win.id = 'win-' + id;
+  win.style.cssText = `width:${width}px;height:${height}px;top:${top}px;left:${left}px;`;
+  win.innerHTML = `
+    <div class="window-titlebar" onmousedown="startDrag(event,'${id}')">
+      <div class="win-controls">
+        <button class="win-btn win-close" onclick="closeWindow('${id}')"></button>
+        <button class="win-btn win-min" onclick="minimizeWindow('${id}')"></button>
+        <button class="win-btn win-max" onclick="maximizeWindow('${id}')"></button>
+      </div>
+      <div class="win-title">${title}</div>
+    </div>
+    <div class="window-body" id="wbody-${id}">${bodyHtml}</div>`;
+  document.getElementById('desktop').appendChild(win);
+  windows[id] = { el: win, minimized: false, maxed: false, savedPos: null };
+  focusWindow(id);
+  addTaskbarBtn(id, title);
+  win.onclick = () => focusWindow(id);
+}
+function focusWindow(id) {
+  Object.keys(windows).forEach(k => windows[k].el.classList.remove('focused'));
+  if (windows[id]) { windows[id].el.classList.add('focused'); windows[id].el.style.zIndex = ++zBase; }
+  document.querySelectorAll('.tb-app-btn').forEach(b => b.classList.toggle('active', b.dataset.wid === id));
+}
+function closeWindow(id) {
+  if (!windows[id]) return;
+  windows[id].el.remove();
+  delete windows[id];
+  removeTaskbarBtn(id);
+}
+function minimizeWindow(id) {
+  if (!windows[id]) return;
+  const w = windows[id];
+  w.minimized = !w.minimized;
+  w.el.style.display = w.minimized ? 'none' : 'flex';
+}
+function maximizeWindow(id) {
+  if (!windows[id]) return;
+  const w = windows[id];
+  if (!w.maxed) {
+    w.savedPos = { top: w.el.style.top, left: w.el.style.left, width: w.el.style.width, height: w.el.style.height };
+    w.el.style.cssText += ';top:50px;left:0;width:100vw;height:calc(100vh - 125px);border-radius:0;';
+    w.maxed = true;
+  } else {
+    w.el.style.top = w.savedPos.top; w.el.style.left = w.savedPos.left;
+    w.el.style.width = w.savedPos.width; w.el.style.height = w.savedPos.height;
+    w.el.style.borderRadius = '';
+    w.maxed = false;
+  }
+}
+function addTaskbarBtn(id, title) {
+  const btn = document.createElement('button');
+  btn.className = 'tb-app-btn active'; btn.dataset.wid = id;
+  btn.textContent = title.slice(0, 12);
+  btn.onclick = () => { minimizeWindow(id); focusWindow(id); };
+  document.getElementById('tb-apps').appendChild(btn);
+}
+function removeTaskbarBtn(id) {
+  const btn = document.querySelector(`.tb-app-btn[data-wid="${id}"]`);
+  if (btn) btn.remove();
+}
+
+// ===== DRAG =====
+let dragState = null;
+function startDrag(e, id) {
+  if (e.target.classList.contains('win-btn')) return;
+  const win = document.getElementById('win-' + id);
+  focusWindow(id);
+  const rect = win.getBoundingClientRect();
+  dragState = { id, ox: e.clientX - rect.left, oy: e.clientY - rect.top };
+  e.preventDefault();
+}
+document.addEventListener('mousemove', e => {
+  if (!dragState) return;
+  const win = document.getElementById('win-' + dragState.id);
+  if (!win) return;
+  win.style.left = (e.clientX - dragState.ox) + 'px';
+  win.style.top = Math.max(50, e.clientY - dragState.oy) + 'px';
+});
+document.addEventListener('mouseup', () => dragState = null);
+
+// ===== CONTEXT MENU =====
+document.getElementById('desktop').addEventListener('contextmenu', e => {
+  if (e.target.closest('.window') || e.target.closest('#taskbar') || e.target.closest('#dock')) return;
+  e.preventDefault();
+  const cm = document.getElementById('ctx-menu');
+  cm.style.display = 'block';
+  cm.style.left = e.clientX + 'px'; cm.style.top = e.clientY + 'px';
+});
+document.addEventListener('click', e => {
+  if (!e.target.closest('#ctx-menu')) hideCtx();
+  if (!e.target.closest('#start-menu') && !e.target.closest('.tb-start-btn')) document.getElementById('start-menu').style.display = 'none';
+  if (!e.target.closest('#notif-panel') && !e.target.closest('.tb-notif')) document.getElementById('notif-panel').style.display = 'none';
+});
+function hideCtx() { document.getElementById('ctx-menu').style.display = 'none'; }
+function hideAll() {
+  document.getElementById('start-menu').style.display = 'none';
+  document.getElementById('notif-panel').style.display = 'none';
+  hideCtx();
+  Object.keys(windows).forEach(closeWindow);
+}
+
+// ===== START MENU / NOTIF =====
+function toggleStartMenu() {
+  const sm = document.getElementById('start-menu');
+  sm.style.display = sm.style.display === 'block' ? 'none' : 'block';
+}
+function toggleNotifPanel() {
+  const np = document.getElementById('notif-panel');
+  np.style.display = np.style.display === 'block' ? 'none' : 'block';
+}
+
+// ===== OPEN APPS =====
+function openApp(app) {
+  switch(app) {
+    case 'terminal': openTerminal(); break;
+    case 'browser': openBrowser(); break;
+    case 'settings': openSettings(); break;
+    case 'drivers': openDrivers(); break;
+    case 'ai': openAI(); break;
+    case 'sysinfo': openSysInfo(); break;
+    case 'book': openBook(); break;
+    case 'security': openSecurity(); break;
+  }
+}
+
+// ===== TERMINAL =====
+function openTerminal() {
+  const html = `
+    <div class="terminal-body" id="term-out">
+      <div class="term-line" style="color:#00d4ff">╔══════════════════════════════════════╗</div>
+      <div class="term-line" style="color:#00d4ff">║    LIMBO OS Terminal v1.0            ║</div>
+      <div class="term-line" style="color:#00d4ff">╚══════════════════════════════════════╝</div>
+      <div class="term-line term-success">✓ جاهز. اكتب "help" لعرض الأوامر المتاحة.</div>
+      <br>
+    </div>
+    <div style="padding:8px 16px;background:#050508;border-top:1px solid var(--border)">
+      <div class="term-input-line">
+        <span class="term-prompt">limbo@os:~$</span>
+        <input class="term-input" id="term-input" onkeydown="handleTermInput(event)" autofocus placeholder="أدخل الأمر...">
+        <span class="cursor-blink" style="color:#00d4ff">█</span>
+      </div>
+    </div>`;
+  createWindow('terminal', '💻 Terminal', 700, 450, 80, 100, html);
+}
+const termHistory = [];
+let histIdx = -1;
+const termCommands = {
+  help: () => `<span style="color:#00d4ff">الأوامر المتاحة في Limbo OS:</span>
+<span style="color:#7c3aed">نظام:</span> sysinfo | uname | uptime | ps | mem | cpu | disk
+<span style="color:#7c3aed">ملفات:</span> ls | pwd | mkdir | touch | rm | cp | mv
+<span style="color:#7c3aed">شبكة:</span> ping | ifconfig | netstat | wget
+<span style="color:#7c3aed">أمان:</span> shield | encrypt | scan | firewall
+<span style="color:#7c3aed">أخرى:</span> clear | date | whoami | echo | limbo`,
+  sysinfo: () => `<span style="color:#06ffa5">Limbo OS v1.0 — System Information</span>
+Kernel:   LimboKernel 5.4.0-limbo
+Arch:     x86_64 (single-core optimized)
+RAM:      512MB used / 700MB total
+Storage:  1.2GB used / 4GB total
+CPU:      Intel Atom N270 @ 1.6GHz (1 core)
+GPU:      Generic VGA / Intel GMA 950
+Security: AES-256 + ChaCha20 encryption active`,
+  uname: () => `LimboOS 1.0.0 #1 SMP PREEMPT x86_64 GNU/Linux`,
+  uptime: () => `up 0:${Math.floor(Math.random()*59)+1} min, 1 user, load average: 0.02, 0.05, 0.01`,
+  ps: () => `PID   COMMAND
+1     init
+2     kernel_security
+3     limbo_ai_daemon
+4     brave_browser (idle)
+5     terminal
+12    desktop_manager`,
+  mem: () => `Total: 700MB | Used: ${Math.floor(Math.random()*200+300)}MB | Free: ${Math.floor(Math.random()*200+200)}MB | Cached: 64MB`,
+  cpu: () => `CPU: Intel Atom N270 (1 Core, 1 Thread)
+Freq: 1.6GHz | Usage: ${Math.floor(Math.random()*20+5)}% | Temp: ${Math.floor(Math.random()*10+40)}°C`,
+  disk: () => `/dev/sda1  4.0G  1.2G  2.6G  31% /\n/dev/sda2  1.0G  256M  768M  25% /var`,
+  ls: () => `<span style="color:#00d4ff">Documents/  Downloads/  Pictures/  Videos/</span>
+<span style="color:#06ffa5">system.cfg  .limbo_key  README.md</span>`,
+  pwd: () => `/home/limbouser`,
+  whoami: () => `limbouser (admin)`,
+  date: () => new Date().toString(),
+  shield: () => `<span style="color:#06ffa5">🛡️ Limbo Shield Status:</span>
+✓ AES-256 Disk Encryption: ACTIVE
+✓ ChaCha20 Network Encryption: ACTIVE
+✓ Secure Boot: VERIFIED
+✓ Kernel Hardening (KASLR/SMEP/SMAP): ON
+✓ Firewall: 47 rules active
+✓ Anti-Intrusion: Monitoring
+✓ Privacy Mode: ENABLED`,
+  encrypt: () => `<span style="color:#06ffa5">Encryption Engine:</span>
+Algorithm: AES-256-GCM + ChaCha20-Poly1305
+Key Length: 256-bit
+Status: ✓ All data encrypted at rest
+Integrity: ✓ HMAC-SHA256 verified`,
+  scan: () => `<span style="color:#06ffa5">Security Scan:</span>
+[██████████] 100% Complete
+✓ No malware detected
+✓ No rootkits found
+✓ 0 vulnerabilities
+✓ All checksums valid`,
+  firewall: () => `Limbo Firewall v3.1 — Status: ACTIVE\nBlocked: ${Math.floor(Math.random()*50+100)} attempts today\nAllowed: ${Math.floor(Math.random()*20+5)} connections\nRules: 47 active`,
+  ifconfig: () => `eth0: 192.168.1.${Math.floor(Math.random()*200+10)}  Mask:255.255.255.0\nlo:   127.0.0.1  Mask:255.0.0.0`,
+  ping: (args) => `PING ${args||'8.8.8.8'}: 56 bytes\n64 bytes: icmp_seq=1 ttl=64 time=12.3ms\n64 bytes: icmp_seq=2 ttl=64 time=11.8ms\n--- ping statistics ---\n2 packets transmitted, 2 received, 0% packet loss`,
+  limbo: () => `<span style="background:linear-gradient(135deg,#00d4ff,#7c3aed);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-size:18px;font-weight:900">LIMBO OS v1.0</span>
+Hybrid OS: Windows + iOS
+Security: Military-grade AES-256
+AI: Claude Sonnet integrated
+Requirements: 700MB RAM, 4GB storage, Single core`,
+  clear: () => 'CLEAR',
+  echo: (args) => args || '',
+  mkdir: (args) => args ? `Directory '${args}' created.` : 'Usage: mkdir <name>',
+  touch: (args) => args ? `File '${args}' created.` : 'Usage: touch <name>',
+  rm: (args) => args ? `'${args}' removed.` : 'Usage: rm <name>',
+  netstat: () => `Active connections:\ntcp  0.0.0.0:443  LISTEN  limbo_firewall\ntcp  0.0.0.0:80   LISTEN  brave_browser`,
+};
+function handleTermInput(e) {
+  const input = document.getElementById('term-input');
+  if (e.key === 'ArrowUp') { if (histIdx < termHistory.length-1) { histIdx++; input.value = termHistory[termHistory.length-1-histIdx]; } return; }
+  if (e.key === 'ArrowDown') { if (histIdx > 0) { histIdx--; input.value = termHistory[termHistory.length-1-histIdx]; } else { histIdx = -1; input.value = ''; } return; }
+  if (e.key !== 'Enter') return;
+  const raw = input.value.trim();
+  const out = document.getElementById('term-out');
+  if (!raw) return;
+  termHistory.push(raw); histIdx = -1;
+  const [cmd, ...args] = raw.split(' ');
+  out.innerHTML += `<div class="term-line"><span class="term-prompt">limbo@os:~$</span> <span class="term-cmd">${raw}</span></div>`;
+  const fn = termCommands[cmd.toLowerCase()];
+  if (fn) {
+    const result = fn(args.join(' '));
+    if (result === 'CLEAR') { out.innerHTML = ''; }
+    else result.split('\n').forEach(l => out.innerHTML += `<div class="term-line term-out">${l}</div>`);
+  } else {
+    out.innerHTML += `<div class="term-line term-error">bash: ${cmd}: command not found. Type 'help' for commands.</div>`;
+  }
+  out.innerHTML += '<br>';
+  input.value = '';
+  out.scrollTop = out.scrollHeight;
+}
+
+// ===== BROWSER =====
+function openBrowser() {
+  const html = `
+    <div class="browser-bar">
+      <button class="browser-nav-btn" id="braveback" onclick="browserNav('back')">←</button>
+      <button class="browser-nav-btn" onclick="browserNav('fwd')">→</button>
+      <button class="browser-nav-btn" onclick="browserNav('reload')">↻</button>
+      <button class="browser-nav-btn" onclick="document.getElementById('bravecontent').innerHTML = braveHomeHTML()">🏠</button>
+      <input class="browser-url" id="brave-url" value="limbo://newtab" onkeydown="if(event.key==='Enter')braveGo()">
+      <button class="browser-nav-btn">🔖</button>
+    </div>
+    <div class="browser-content" id="bravecontent"></div>`;
+  createWindow('browser', '🦁 Brave Browser', 800, 500, 70, 80, html);
+  setTimeout(() => { document.getElementById('bravecontent').innerHTML = braveHomeHTML(); }, 100);
+}
+function braveHomeHTML() {
+  return `<div class="browser-home">
+    <div class="brave-logo">🦁</div>
+    <div class="brave-title">Brave — متصفح آمن وخاص</div>
+    <input class="brave-search" placeholder="🔍 ابحث بأمان..." onkeydown="if(event.key==='Enter')window.open('https://brave.com/search/api/?q='+this.value,'_blank')">
+    <div class="brave-shortcuts">
+      <div class="brave-shortcut" onclick="document.getElementById('brave-url').value='https://anthropic.com'"><span>🤖</span><span>Anthropic</span></div>
+      <div class="brave-shortcut" onclick="document.getElementById('brave-url').value='https://github.com'"><span>🐙</span><span>GitHub</span></div>
+      <div class="brave-shortcut" onclick="document.getElementById('brave-url').value='https://wikipedia.org'"><span>📚</span><span>Wikipedia</span></div>
+      <div class="brave-shortcut" onclick="document.getElementById('brave-url').value='https://youtube.com'"><span>▶️</span><span>YouTube</span></div>
+    </div>
+    <div style="font-size:11px;color:#444;margin-top:8px">محمي بـ Limbo Shield — 0 متتبعين محجوبين اليوم</div>
+  </div>`;
+}
+function braveGo() {
+  const url = document.getElementById('brave-url').value;
+  const content = document.getElementById('bravecontent');
+  let fullUrl = url;
+  if (!url.startsWith('http') && !url.startsWith('limbo://')) fullUrl = 'https://' + url;
+  if (url.startsWith('limbo://')) { content.innerHTML = braveHomeHTML(); return; }
+  content.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;background:#0a0a1a;gap:12px"><div class="loading-spinner"></div><div style="font-size:13px;color:#555">جاري التحميل... ${fullUrl}</div><div style="font-size:11px;color:#333">ملاحظة: التصفح داخل OS المحاكي محدود</div></div>`;
+}
+function browserNav(action) { /* navigation */ }
+
+// ===== SETTINGS =====
+function openSettings() {
+  const wpPreviews = ['#0a0a1a','linear-gradient(135deg,#1a0a0a,#1a1008)','linear-gradient(135deg,#0a1a0a,#081a08)','linear-gradient(135deg,#1a0a1a,#180a18)','radial-gradient(#0d1b2a,#0a0a0f)','linear-gradient(180deg,#0a0a1a,#001122)'];
+  const html = `
+    <div class="settings-layout">
+      <div class="settings-sidebar">
+        ${[['🎨','المظهر'],['🔒','الخصوصية'],['⚙️','النظام'],['🌐','الشبكة'],['🔋','الطاقة'],['♿','تسهيل الوصول'],['💾','التخزين'],['👤','الحساب']].map(([i,n],idx)=>`<div class="settings-item ${idx===0?'active':''}" onclick="settingsNav(this,'${n}')">${i} ${n}</div>`).join('')}
+      </div>
+      <div class="settings-content" id="settings-main">
+        <div class="setting-section">
+          <div class="setting-title">🎨 المظهر والخلفية</div>
+          <div class="setting-card">
+            <div class="setting-row"><div><div class="setting-label">الوضع الداكن</div><div class="setting-sub">واجهة داكنة بالكامل</div></div><div class="toggle on" onclick="this.classList.toggle('on')"></div></div>
+            <div class="setting-row"><div><div class="setting-label">تأثيرات الشفافية</div><div class="setting-sub">زجاج مشوش على النوافذ</div></div><div class="toggle on" onclick="this.classList.toggle('on')"></div></div>
+            <div class="setting-row"><div><div class="setting-label">الرسوم المتحركة</div><div class="setting-sub">تأثيرات الحركة</div></div><div class="toggle on" onclick="this.classList.toggle('on')"></div></div>
+          </div>
+          <div class="setting-card" style="margin-top:12px">
+            <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px">اختر خلفية سطح المكتب:</div>
+            <div class="wallpaper-grid">
+              ${wpPreviews.map((wp,i)=>`<div class="wp-thumb ${i===0?'active':''}" style="background:${wp}" onclick="changeWallpaper(${i},this)"></div>`).join('')}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  createWindow('settings', '⚙️ الإعدادات', 650, 480, 90, 120, html);
+}
+function settingsNav(el, name) {
+  document.querySelectorAll('.settings-item').forEach(e => e.classList.remove('active'));
+  el.classList.add('active');
+}
+const wallpapers = ['wp-1','wp-2','wp-3','wp-4','wp-5','wp-6'];
+function changeWallpaper(idx, el) {
+  const wp = document.getElementById('wallpaper');
+  wallpapers.forEach(c => wp.classList.remove(c));
+  wp.classList.add(wallpapers[idx]);
+  document.querySelectorAll('.wp-thumb').forEach(e => e.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// ===== DRIVERS =====
+function openDrivers() {
+  const drivers = {
+    'المعالج': [
+      ['🖥️','Intel Atom N270','v4.2.1','✓ محدّث'],
+      ['🖥️','AMD Athlon 64 X2','v5.1.0','✓ محدّث'],
+      ['🖥️','Intel Core i3/i5/i7','v6.0.2','✓ محدّث'],
+    ],
+    'اللوحة الأم': [
+      ['🔌','Intel 945GC Chipset','v3.0.1','✓ محدّث'],
+      ['🔌','AMD A55 Fusion','v2.8.4','✓ محدّث'],
+      ['🔌','ASUS/Gigabyte/MSI Generic','v4.1.0','⚠ تحديث متاح'],
+    ],
+    'كرت الشاشة': [
+      ['🎮','Intel GMA 950','v8.15.10','✓ محدّث'],
+      ['🎮','NVIDIA GeForce (نوع عام)','v525.0','✓ محدّث'],
+      ['🎮','AMD Radeon (نوع عام)','v22.11','✓ محدّث'],
+      ['🎮','VirtualBox/VMware SVGA','v6.1.0','✓ محدّث'],
+    ],
+    'الصوت': [
+      ['🔊','Intel HDA Audio','v4.0.2','✓ محدّث'],
+      ['🔊','Realtek AC97/HDA','v6.0.9470','✓ محدّث'],
+    ],
+    'الشبكة': [
+      ['🌐','Realtek RTL8139/8169','v5.38','✓ محدّث'],
+      ['🌐','Intel PRO/100 & 1000','v5.3.5k','✓ محدّث'],
+      ['📶','Atheros AR9271 WiFi','v10.0.0','✓ محدّث'],
+    ],
+    'USB والطرفيات': [
+      ['🔋','USB 2.0/3.0 XHCI','v5.4','✓ محدّث'],
+      ['⌨️','لوحة المفاتيح والفأرة PS/2','v2.0','✓ محدّث'],
+      ['🖨️','طابعات Generic','v4.0','✓ محدّث'],
+    ],
+  };
+  let html = '<div class="drivers-body">';
+  for (const [cat, items] of Object.entries(drivers)) {
+    html += `<div class="driver-category"><div class="driver-cat-title">${cat}</div>`;
+    items.forEach(([icon, name, ver, status]) => {
+      const cls = status.startsWith('✓') ? 'status-ok' : 'status-upd';
+      html += `<div class="driver-item"><div class="driver-info"><div class="driver-icon">${icon}</div><div><div class="driver-name">${name}</div><div class="driver-ver">الإصدار: ${ver}</div></div></div><div class="driver-status ${cls}">${status}</div></div>`;
+    });
+    html += '</div>';
+  }
+  html += '</div>';
+  createWindow('drivers', '🔧 مدير التعاريف', 680, 480, 85, 110, html);
+}
+
+// ===== AI =====
+function openAI() {
+  const html = `
+    <div class="ai-body">
+      <div style="padding:12px;border-bottom:1px solid var(--border);background:rgba(124,58,237,0.05);display:flex;align-items:center;gap:10px">
+        <div style="width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#7c3aed,#00d4ff);display:flex;align-items:center;justify-content:center;font-size:16px">🤖</div>
+        <div><div style="font-size:13px;font-weight:700">Claude AI</div><div style="font-size:11px;color:var(--accent)">● متصل ومتاح</div></div>
+      </div>
+      <div class="ai-messages" id="ai-messages">
+        <div class="ai-msg bot"><div class="ai-sender">CLAUDE AI</div>مرحباً! أنا Claude، مساعدك الذكي في Limbo OS. يمكنني مساعدتك في أي شيء — أسئلة، كتابة، برمجة، شرح، أو أي موضوع تريده. كيف يمكنني مساعدتك اليوم؟</div>
+      </div>
+      <div class="ai-input-bar">
+        <textarea class="ai-input" id="ai-input" placeholder="اكتب رسالتك..." rows="1" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendAIMsg()}"></textarea>
+        <button class="ai-send-btn" onclick="sendAIMsg()">➤</button>
+      </div>
+    </div>`;
+  createWindow('ai', '🤖 Claude AI', 500, 520, 75, 200, html);
+}
+async function sendAIMsg() {
+  const input = document.getElementById('ai-input');
+  const msg = input.value.trim();
+  if (!msg) return;
+  input.value = '';
+  const msgs = document.getElementById('ai-messages');
+  msgs.innerHTML += `<div class="ai-msg user">${msg}</div>`;
+  msgs.innerHTML += `<div class="ai-msg bot" id="ai-typing-indicator"><div class="ai-sender">CLAUDE AI</div><div class="ai-typing"><div class="ai-dot"></div><div class="ai-dot"></div><div class="ai-dot"></div></div></div>`;
+  msgs.scrollTop = msgs.scrollHeight;
+  aiHistory.push({ role: 'user', content: msg });
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: 'أنت Claude، مساعد ذكاء اصطناعي مدمج في نظام التشغيل Limbo OS. النظام هو نظام تشغيل هجين بين Windows وiOS، مصمم للأجهزة الضعيفة (700MB RAM، معالج أحادي النواة، 4GB تخزين). أجب بالعربية دائماً بشكل مفيد وودود ومختصر.',
+        messages: aiHistory
+      })
+    });
+    const data = await res.json();
+    const reply = data.content?.[0]?.text || 'عذراً، حدث خطأ في الاتصال.';
+    aiHistory.push({ role: 'assistant', content: reply });
+    document.getElementById('ai-typing-indicator').outerHTML = `<div class="ai-msg bot"><div class="ai-sender">CLAUDE AI</div>${reply.replace(/\n/g,'<br>')}</div>`;
+  } catch (err) {
+    document.getElementById('ai-typing-indicator').outerHTML = `<div class="ai-msg bot"><div class="ai-sender">CLAUDE AI</div>عذراً، تعذّر الاتصال بخادم Claude. تأكد من الاتصال بالإنترنت.</div>`;
+  }
+  document.getElementById('ai-messages').scrollTop = 99999;
+}
+
+// ===== SYSTEM INFO =====
+function openSysInfo() {
+  const html = `
+    <div class="sysinfo-body">
+      <div class="sys-card">
+        <div class="sys-card-title">النظام</div>
+        <div class="sys-row"><div class="sys-key">الإصدار</div><div class="sys-val">Limbo OS v1.0.0</div></div>
+        <div class="sys-row"><div class="sys-key">النواة</div><div class="sys-val">LimboKernel 5.4.0</div></div>
+        <div class="sys-row"><div class="sys-key">المعمارية</div><div class="sys-val">x86_64</div></div>
+        <div class="sys-row"><div class="sys-key">وقت التشغيل</div><div class="sys-val" id="uptime-val">حساب...</div></div>
+      </div>
+      <div class="sys-card">
+        <div class="sys-card-title">المعالج</div>
+        <div class="sys-row"><div class="sys-key">النوع</div><div class="sys-val">Single Core (< 1 Core)</div></div>
+        <div class="sys-row"><div class="sys-key">التردد</div><div class="sys-val">1.6 GHz</div></div>
+        <div class="sys-row"><div class="sys-key">الاستخدام</div><div class="sys-val" id="cpu-use">...</div></div>
+        <div class="sys-bar-wrap" style="margin:8px 0"><div class="sys-bar" id="cpu-bar" style="width:12%;background:linear-gradient(90deg,#00d4ff,#7c3aed)"></div></div>
+      </div>
+      <div class="sys-card">
+        <div class="sys-card-title">الذاكرة RAM</div>
+        <div class="sys-row"><div class="sys-key">الإجمالي</div><div class="sys-val">700 MB</div></div>
+        <div class="sys-row"><div class="sys-key">المستخدم</div><div class="sys-val" id="ram-use">...</div></div>
+        <div class="sys-row"><div class="sys-key">الحر</div><div class="sys-val" id="ram-free">...</div></div>
+        <div class="sys-bar-wrap" style="margin:8px 0"><div class="sys-bar" id="ram-bar" style="width:45%;background:linear-gradient(90deg,#06ffa5,#00d4ff)"></div></div>
+      </div>
+      <div class="sys-card">
+        <div class="sys-card-title">التخزين</div>
+        <div class="sys-row"><div class="sys-key">الإجمالي</div><div class="sys-val">4 GB</div></div>
+        <div class="sys-row"><div class="sys-key">المستخدم</div><div class="sys-val">1.2 GB</div></div>
+        <div class="sys-row"><div class="sys-key">الحر</div><div class="sys-val">2.8 GB</div></div>
+        <div class="sys-bar-wrap" style="margin:8px 0"><div class="sys-bar" style="width:30%;background:linear-gradient(90deg,#ffa502,#ff4757)"></div></div>
+      </div>
+      <div class="sys-card">
+        <div class="sys-card-title">متطلبات التشغيل الرسمية</div>
+        <div class="sys-row"><div class="sys-key">RAM</div><div class="sys-val" style="color:var(--success)">700 MB (الحد الأدنى)</div></div>
+        <div class="sys-row"><div class="sys-key">المعالج</div><div class="sys-val" style="color:var(--success)">أقل من نواة واحدة</div></div>
+        <div class="sys-row"><div class="sys-key">التخزين</div><div class="sys-val" style="color:var(--success)">4 GB</div></div>
+        <div class="sys-row"><div class="sys-key">المعمارية</div><div class="sys-val" style="color:var(--success)">x86 / x86_64 / ARM</div></div>
+      </div>
+    </div>`;
+  createWindow('sysinfo', '💾 معلومات النظام', 520, 520, 80, 150, html);
+  updateSysInfo();
+}
+function updateSysInfo() {
+  const ram = Math.floor(Math.random()*200+280);
+  const cpu = Math.floor(Math.random()*20+5);
+  const el = (id) => document.getElementById(id);
+  if (el('cpu-use')) { el('cpu-use').textContent = cpu + '%'; el('cpu-bar').style.width = cpu + '%'; }
+  if (el('ram-use')) { el('ram-use').textContent = ram + ' MB'; el('ram-free').textContent = (700-ram) + ' MB'; el('ram-bar').style.width = (ram/700*100) + '%'; }
+  if (el('uptime-val')) el('uptime-val').textContent = Math.floor(Math.random()*30+1) + ' دقيقة';
+  setTimeout(updateSysInfo, 2000);
+}
+
+// ===== TERMINAL BOOK =====
+function openBook() {
+  const html = `
+    <div class="book-body">
+      <div class="book-h1">📖 دليل Terminal — Limbo OS</div>
+      <div style="font-family:'Exo 2';font-size:12px;color:var(--text-secondary);margin-bottom:16px">مرجع كامل لجميع أوامر Terminal في Limbo OS</div>
+      
+      <div class="book-h2">📋 أوامر المعلومات</div>
+      <div class="book-cmd">help</div><div class="book-desc">عرض جميع الأوامر المتاحة</div>
+      <div class="book-cmd">sysinfo</div><div class="book-desc">معلومات شاملة عن النظام</div>
+      <div class="book-cmd">uname</div><div class="book-desc">اسم وإصدار kernel النظام</div>
+      <div class="book-cmd">uptime</div><div class="book-desc">مدة تشغيل النظام</div>
+      <div class="book-cmd">whoami</div><div class="book-desc">اسم المستخدم الحالي</div>
+      <div class="book-cmd">date</div><div class="book-desc">التاريخ والوقت الحاليين</div>
+      <div class="book-cmd">ps</div><div class="book-desc">العمليات الجارية حالياً</div>
+      <div class="book-cmd">mem</div><div class="book-desc">استخدام الذاكرة العشوائية</div>
+      <div class="book-cmd">cpu</div><div class="book-desc">معلومات المعالج والاستخدام</div>
+      <div class="book-cmd">disk</div><div class="book-desc">مساحة التخزين المتاحة</div>
+      
+      <div class="book-h2">📁 أوامر الملفات</div>
+      <div class="book-cmd">ls</div><div class="book-desc">عرض محتوى المجلد الحالي</div>
+      <div class="book-cmd">pwd</div><div class="book-desc">عرض مسار المجلد الحالي</div>
+      <div class="book-cmd">mkdir &lt;اسم&gt;</div><div class="book-desc">إنشاء مجلد جديد</div>
+      <div class="book-cmd">touch &lt;اسم&gt;</div><div class="book-desc">إنشاء ملف جديد</div>
+      <div class="book-cmd">rm &lt;اسم&gt;</div><div class="book-desc">حذف ملف أو مجلد</div>
+      <div class="book-cmd">echo &lt;نص&gt;</div><div class="book-desc">طباعة نص على الشاشة</div>
+      
+      <div class="book-h2">🌐 أوامر الشبكة</div>
+      <div class="book-cmd">ifconfig</div><div class="book-desc">معلومات بطاقات الشبكة</div>
+      <div class="book-cmd">ping &lt;عنوان&gt;</div><div class="book-desc">اختبار الاتصال بخادم</div>
+      <div class="book-cmd">netstat</div><div class="book-desc">الاتصالات الشبكية النشطة</div>
+      
+      <div class="book-h2">🛡️ أوامر الأمان</div>
+      <div class="book-cmd">shield</div><div class="book-desc">حالة نظام الحماية</div>
+      <div class="book-cmd">encrypt</div><div class="book-desc">معلومات التشفير</div>
+      <div class="book-cmd">scan</div><div class="book-desc">فحص أمني شامل</div>
+      <div class="book-cmd">firewall</div><div class="book-desc">حالة جدار الحماية</div>
+      
+      <div class="book-h2">🛠️ أوامر أخرى</div>
+      <div class="book-cmd">clear</div><div class="book-desc">مسح شاشة الـ Terminal</div>
+      <div class="book-cmd">limbo</div><div class="book-desc">معلومات نظام Limbo OS</div>
+    </div>`;
+  createWindow('book', '📖 دليل Terminal', 480, 520, 80, 180, html);
+}
+
+// ===== SECURITY =====
+function openSecurity() {
+  const features = [
+    ['🔐','AES-256 Full Disk Encryption','تشفير القرص الكامل بمعيار عسكري','ACTIVE'],
+    ['🔒','ChaCha20-Poly1305','تشفير الشبكة والبيانات المنقولة','ACTIVE'],
+    ['🧱','Limbo Firewall','جدار حماية ذكي بـ 47 قاعدة','ACTIVE'],
+    ['🔑','Secure Boot','التحقق من سلامة النظام عند الإقلاع','VERIFIED'],
+    ['🧠','KASLR/SMEP/SMAP','حماية kernel من الهجمات','ENABLED'],
+    ['👁️','Anti-Intrusion Monitor','رصد ومنع محاولات الاختراق','MONITORING'],
+    ['🕵️','Privacy Mode','منع التتبع وتشفير البيانات','ENABLED'],
+    ['🛡️','Secure Enclave','معالج أمان منفصل للمفاتيح','ACTIVE'],
+    ['🔄','Auto Security Updates','تحديثات أمنية تلقائية','ENABLED'],
+    ['🔏','End-to-End Encryption','تشفير كامل للاتصالات','ACTIVE'],
+  ];
+  const html = `
+    <div class="security-body">
+      <div class="sec-level">
+        <div class="sec-icon">🛡️</div>
+        <div class="sec-level-text">مستوى الحماية: MAXIMUM</div>
+        <div class="sec-sub">Limbo OS يوفر حماية تفوق iOS في كثير من المعايير</div>
+      </div>
+      ${features.map(([icon,title,desc,badge])=>`
+      <div class="sec-feature">
+        <div class="sec-feat-icon">${icon}</div>
+        <div><div class="sec-feat-title">${title}</div><div class="sec-feat-desc">${desc}</div></div>
+        <div class="sec-badge">${badge}</div>
+      </div>`).join('')}
+      <div class="sys-card" style="margin-top:16px;background:rgba(6,255,165,0.03);border-color:rgba(6,255,165,0.1)">
+        <div style="font-size:12px;color:var(--success);font-weight:700;margin-bottom:8px">✓ إحصائيات الأمان اليوم</div>
+        <div class="sys-row"><div class="sys-key">هجمات محجوبة</div><div class="sys-val" style="color:var(--success)">${Math.floor(Math.random()*50+100)}</div></div>
+        <div class="sys-row"><div class="sys-key">طلبات مشبوهة</div><div class="sys-val" style="color:var(--warning)">${Math.floor(Math.random()*10+2)}</div></div>
+        <div class="sys-row"><div class="sys-key">المتتبعون المحجوبون</div><div class="sys-val" style="color:var(--success)">${Math.floor(Math.random()*200+300)}</div></div>
+        <div class="sys-row"><div class="sys-key">آخر فحص</div><div class="sys-val">منذ ${Math.floor(Math.random()*5+1)} دقائق</div></div>
+      </div>
+    </div>`;
+  createWindow('security', '🛡️ مركز الحماية', 540, 560, 80, 160, html);
+}
+
+// Auto-open welcome
+setTimeout(() => { openAI(); }, 200);
+</script>
+</body>
+</html>
